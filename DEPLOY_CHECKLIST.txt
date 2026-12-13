@@ -1,0 +1,17 @@
+USTED SMART ATTENDANCE — DEPLOYMENT CHECKLIST
+
+[ ] Rotate the exposed Supabase secret key.
+[ ] Add the Supabase publishable key to config.js.
+[ ] Run supabase_setup.sql in Supabase SQL Editor.
+[ ] Confirm 25 rows in attendance_students.
+[ ] Create admin user in Supabase Authentication.
+[ ] Add the admin UUID/email to attendance_admins.
+[ ] Upload the project files to a GitHub repository.
+[ ] Connect the repository to Netlify (publish directory: .).
+[ ] Open the Netlify HTTPS URL.
+[ ] Sign in at /admin.html.
+[ ] Create a test attendance session at the real venue.
+[ ] Test one student check-in, location restriction, selfie upload and duplicate prevention.
+[ ] Verify the record and private selfie in the admin dashboard.
+[ ] Export CSV and check the spreadsheet.
+[ ] Only then share the student URL.
