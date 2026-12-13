@@ -9,7 +9,7 @@ This ZIP is preloaded with the 25 supplied Level 100 BSc Entrepreneurship Educat
 5. In Supabase > Table Editor > students, import students_level100.csv. Confirm 25 rows.
 6. In Supabase > Authentication > Users, create an administrator with your own email and a strong password.
 7. Copy that user's UUID. In SQL Editor run:
-   insert into public.admin_users(user_id) values ('PASTE-THE-UUID-HERE');
+   insert into public.admin_users(user_id) values ('353d7ca5-a996-4134-9146-3b30ccec4839');
    Do not send or hardcode your password.
 8. Deploy index.html and config.js to Netlify: https://app.netlify.com/drop (drag the folder or its contents). The website needs HTTPS for GPS and camera.
 9. Open the Netlify link > Administrator > sign in.
