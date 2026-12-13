@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
+<title>Admin dashboard</title><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head><body><main class="wide">
+<header><h1>Admin dashboard</h1>Entrepreneurship Education attendance</header>
+<p class="card msg" id="m" hidden></p>
+<section class="card" id="login"><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button id="in">Log in</button></section>
+<div id="dash" hidden>
+<section class="card"><b>Start a class</b><input id="title" placeholder="Course and topic">
+<label><input type="checkbox" id="geo" checked style="width:auto"> Only accept students near me</label><button id="new">Create QR code</button></section>
+<section class="card"><b>Classes</b><select id="list" style="width:100%;padding:12px;margin-top:9px"></select></section>
+<section class="card" id="live" hidden><div id="qr"></div><p id="link" style="word-break:break-all"></p><b id="sum"></b>
+<button id="ref">Refresh</button><button id="csv" class="alt">Download CSV</button><button id="end">Close class</button><table id="tb"></table><p id="abs"></p></section>
+<section class="card"><b>Add more students</b><textarea id="bulk" rows="4" placeholder="One per line: index number, full name"></textarea>
+<input id="prog" placeholder="Programme"><input id="dept" placeholder="Department"><input id="lvl" type="number" value="100"><button id="add">Save students</button></section>
+</div></main>
+<script>
+const $=i=>document.getElementById(i);let auth={},S=[],R;
+const say=t=>{$('m').textContent=t;$('m').hidden=!t};
+async function api(b){say('');const r=await fetch('/.netlify/functions/api',{method:'POST',body:JSON.stringify({...auth,...b})});const j=await r.json();if(!r.ok){say(j.error);throw Error(j.error)}return j}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+async function load(){S=await api({action:'sessions'});$('list').innerHTML=S.map(s=>`<option value="${s.code}">${esc(s.title)} (${new Date(s.created_at).toLocaleDateString()})${s.open?'':' closed'}</option>`).join('');await show()}
+async function show(){const code=$('list').value;$('live').hidden=!code;if(!code)return;const s=S.find(x=>x.code===code),url=location.origin+'/?s='+code;
+$('qr').innerHTML='';$('link').textContent=s.open?url:'This class is closed.';if(s.open)new QRCode($('qr'),{text:url,width:260,height:260});$('end').hidden=!s.open;
+R=await api({action:'records',code});$('sum').textContent=R.rows.length+' signed in';
+$('tb').innerHTML='<tr><th>Selfie</th><th>Student</th><th>Time</th><th>Distance</th></tr>'+R.rows.map(r=>`<tr><td><img src="${esc(r.photo)}" alt=""></td><td>${esc(r.students.name)}<br>${esc(r.index_no)}</td><td>${new Date(r.at).toLocaleTimeString()}</td><td>${r.distance==null?'-':r.distance+' m'}</td></tr>`).join('');
+const done=new Set(R.rows.map(r=>r.index_no));$('abs').textContent='Not signed (all registered students): '+(R.students.filter(x=>!done.has(x.index_no)).map(x=>x.name).join(', ')||'none')}
+$('in').onclick=async()=>{auth={email:$('em').value.trim(),password:$('pw').value};await load();$('login').hidden=true;$('dash').hidden=false};
+$('new').onclick=async()=>{const make=c=>api({action:'create',title:$('title').value,...c}).then(load);
+if(!$('geo').checked)return make({});navigator.geolocation.getCurrentPosition(p=>make({lat:p.coords.latitude,lng:p.coords.longitude}),()=>say('Allow location or untick the box.'),{enableHighAccuracy:true})};
+$('list').onchange=$('ref').onclick=show;
+$('end').onclick=async()=>{await api({action:'close',code:$('list').value});await load()};
+$('csv').onclick=()=>{const m=new Map(R.rows.map(r=>[r.index_no,r]));const cell=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+const t=[['Index','Name','Status','Time'],...R.students.map(s=>{const r=m.get(s.index_no);return[s.index_no,s.name,r?'Present':'Absent',r?new Date(r.at).toLocaleString():'']})].map(a=>a.map(cell)).join('\n');
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='attendance.csv';a.click()};
+$('add').onclick=async()=>{const students=$('bulk').value.split('\n').map(l=>l.match(/^\s*(\d{10})[\s,]+(.+?)\s*$/)).filter(Boolean).map(x=>({index_no:x[1],name:x[2],programme:$('prog').value,department:$('dept').value,level:+$('lvl').value}));
+if(!students.length||!$('prog').value||!$('dept').value)return say('Fill in the list, programme and department.');await api({action:'add',students});$('bulk').value='';say(students.length+' students saved.')};
+</script></body></html>

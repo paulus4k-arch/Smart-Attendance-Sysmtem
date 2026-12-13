@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
+<title>Sign your attendance</title></head><body><main>
+<header><h1>Sign your attendance</h1>Department of Business Education<br>BSc Entrepreneurship Education, Level 100</header>
+<section class="card" id="s1"><label for="idx"><b>Enter your index number</b></label>
+<input id="idx" inputmode="numeric" maxlength="10" placeholder="5263......" autocomplete="off">
+<p id="who"></p><p id="loc">Checking your location…</p>
+<button id="go" disabled>Continue to selfie</button></section>
+<section class="card" id="s2" hidden><b>Face the camera</b><p id="count"></p><video id="v" autoplay playsinline muted></video><button id="retry" hidden>Try again</button></section>
+<section class="card" id="s3" hidden></section>
+<p class="card msg" id="m" hidden></p></main>
+<script>
+const $=i=>document.getElementById(i),code=new URLSearchParams(location.search).get('s');
+let pos={},st,stream;
+const say=t=>{$('m').textContent=t;$('m').hidden=!t};
+async function api(b){const r=await fetch('/.netlify/functions/api',{method:'POST',body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+if(!code)say('Scan the class QR code shown by your lecturer to sign.');
+navigator.geolocation.getCurrentPosition(p=>{const c=p.coords;pos={lat:c.latitude,lng:c.longitude,accuracy:c.accuracy};$('loc').textContent='Location confirmed (within '+Math.round(c.accuracy)+' m)'},()=>$('loc').textContent='Location is off. Allow it and reload.',{enableHighAccuracy:true,timeout:15000});
+$('idx').oninput=async()=>{const v=$('idx').value.trim();st=null;$('go').disabled=true;$('who').textContent='';say('');
+if(v.length!==10||!code)return;$('who').textContent='Looking up…';
+try{const s=await api({action:'lookup',code,index:v});if($('idx').value.trim()!==v)return;st=s;$('who').textContent='✓ '+s.name+', '+s.programme+', Level '+s.level;$('go').disabled=false}catch(e){$('who').textContent='';say(e.message)}};
+async function camera(){$('s1').hidden=true;$('s2').hidden=false;$('retry').hidden=true;say('');
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});$('v').srcObject=stream;await $('v').play();
+for(let n=3;n;n--){$('count').textContent='Taking your photo in '+n;await new Promise(r=>setTimeout(r,1000))}
+const v=$('v'),c=document.createElement('canvas'),m=Math.min(v.videoWidth,v.videoHeight);c.width=c.height=360;
+c.getContext('2d').drawImage(v,(v.videoWidth-m)/2,(v.videoHeight-m)/2,m,m,0,0,360,360);
+const photo=c.toDataURL('image/jpeg',.7);$('count').textContent='Submitting…';
+const r=await api({action:'mark',code,index:st.index_no,photo,...pos});
+$('s2').hidden=true;const d=$('s3');d.hidden=false;d.innerHTML='<h2>Attendance recorded</h2><img class="face" alt="Your selfie"><p></p>';
+d.querySelector('img').src=photo;d.querySelector('p').textContent=[r.name,r.index_no,r.programme,r.title,new Date(r.at).toLocaleString()].join('\n');d.querySelector('p').style.whiteSpace='pre-line'}
+catch(e){say(e.name==='NotAllowedError'?'Allow camera access, then try again.':e.message);$('retry').hidden=false}
+finally{stream&&stream.getTracks().forEach(t=>t.stop())}}
+$('go').onclick=$('retry').onclick=camera;
+</script></body></html>
