@@ -1,9 +1,12 @@
+?variant="standard" id="73184" title="Complete corrected admin.js"}
+```javascript
 let db = null, allStudents = [], allRecords = [], sessions = [];
 
 const $ = id => document.getElementById(id);
 
 function say(id, t, kind = "") {
     const e = $(id);
+    if (!e) return;
     e.textContent = t;
     e.className = "message " + kind;
 }
@@ -72,7 +75,11 @@ async function loadDashboard() {
             .order("index_number"),
 
         db.from("attendance_records")
-            .select("*,attendance_students(full_name,index_number),attendance_sessions(title,session_title,venue_name,latitude,longitude)")
+            .select(`
+                *,
+                attendance_students(full_name,index_number),
+                attendance_sessions(title,session_title,venue_name,latitude,longitude)
+            `)
             .order("submitted_at", { ascending: false }),
 
         db.from("attendance_sessions")
@@ -112,7 +119,7 @@ function fillSessions() {
     sel.innerHTML =
         '<option value="">Latest session</option>' +
         sessions.map(s =>
-            `<option value="${s.id}">
+            `<option value="${esc(s.id)}">
                 ${esc(sessionTitle(s))} — ${new Date(s.created_at).toLocaleDateString()}
             </option>`
         ).join("");
@@ -126,6 +133,7 @@ function updateStats() {
 
     $("totalPresent").textContent = present;
     $("totalAbsent").textContent = Math.max(0, total - present);
+
     $("attendanceRate").textContent =
         total ? Math.round(present / total * 100) + "%" : "0%";
 }
@@ -146,7 +154,7 @@ function renderRecords() {
 
     const rec = allRecords.filter(r =>
         (!sid || r.session_id === sid) &&
-        (`${r.attendance_students?.full_name} ${r.attendance_students?.index_number}`)
+        (`${r.attendance_students?.full_name || ""} ${r.attendance_students?.index_number || ""}`)
             .toLowerCase().includes(q)
     );
 
@@ -154,10 +162,10 @@ function renderRecords() {
         ? rec.map(r => `
             <tr>
                 <td><b>${esc(r.attendance_students?.full_name)}</b></td>
-                <td>${r.attendance_students?.index_number?.slice(0, 4)}••••••</td>
+                <td>${esc(r.attendance_students?.index_number?.slice(0, 4) || "")}••••••</td>
                 <td><span class="status-badge">PRESENT</span></td>
-                <td>${new Date(r.submitted_at).toLocaleString()}</td>
-                <td>${Math.round(r.distance_m)} m</td>
+                <td>${r.submitted_at ? new Date(r.submitted_at).toLocaleString() : "—"}</td>
+                <td>${Number.isFinite(Number(r.distance_m)) ? Math.round(Number(r.distance_m)) + " m" : "—"}</td>
                 <td>
                     ${r.selfie_path
                         ? `<button class="tiny" data-selfie="${esc(r.selfie_path)}">View</button>`
@@ -249,7 +257,7 @@ async function createSession() {
         return;
     }
 
-    // Close any previously open session.
+    // Close any previously open attendance session.
     const { error: closeError } = await db
         .from("attendance_sessions")
         .update({
@@ -263,12 +271,13 @@ async function createSession() {
         return;
     }
 
-    // IMPORTANT: Supply session_title as required by the database.
+    // Create one general attendance session for the entire class.
     const { error: insertError } = await db
         .from("attendance_sessions")
         .insert({
             title: title,
             session_title: title,
+            course_code: "GENERAL",
             venue_name: venue,
             latitude: lat,
             longitude: lng,
@@ -282,7 +291,9 @@ async function createSession() {
         return;
     }
 
-    say("sessionMessage", "Attendance session opened successfully.", "success");
+    $("sessionTitleInput").value = "";
+
+    say("sessionMessage", "General class attendance session opened successfully.", "success");
 
     await loadDashboard();
 }
@@ -330,7 +341,7 @@ function exportCsv() {
             "100",
             "Present",
             r.submitted_at,
-            Math.round(r.distance_m)
+            Math.round(Number(r.distance_m) || 0)
         ])
     ];
 
@@ -376,3 +387,4 @@ if (initDb()) {
         }
     });
 }
+```
