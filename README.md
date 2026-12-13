@@ -1,1 +1,1 @@
-# Smart-Attendance-Sysmtem
+# Smart-Attendance-System
